@@ -16,6 +16,7 @@ Python 3.8 이상. 외부 패키지는 `jsonschema` 하나 (`requirements.txt`).
 |---|---|
 | [docs/protocol.md](docs/protocol.md) | 연구 질문, 비교 조건, 지표, 실험 절차 |
 | [docs/design.md](docs/design.md) | 설계 결정과 이유, 미정 항목 |
+| [docs/progress.md](docs/progress.md) | 한 것과 할 것 |
 | [docs/measurements.md](docs/measurements.md) | 날짜별 실측값 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 담당, 브랜치, 폴더·코드 규칙 |
 
