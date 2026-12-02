@@ -1,0 +1,78 @@
+{
+  "preferred_temperature": 23,
+  "cool_range": [
+    17,
+    22
+  ],
+  "comfortable_range": [
+    22,
+    25
+  ],
+  "warm_range": [
+    23,
+    27
+  ],
+  "relative_temperature_step": [
+    1,
+    2
+  ],
+  "default_heat": 1,
+  "default_vent": 1,
+  "implicit_heat_vent_range": [
+    1,
+    2
+  ],
+  "humidity_preference": [
+    40,
+    60
+  ],
+  "fan_preference": [
+    2,
+    3
+  ],
+  "quiet_fan": [
+    1,
+    2
+  ],
+  "quiet_volume": [
+    10,
+    20
+  ],
+  "automatic_comfort_control": true,
+  "routine_execution_allowed": true,
+  "authorized_other_seat_control": true,
+  "routines": {
+    "departure": {
+      "HVAC_POWER": true,
+      "HVAC_TEMP": 23,
+      "MEDIA_POWER": true
+    },
+    "rest": {
+      "HVAC_TEMP": 24,
+      "AMBIENT_LIGHT": 20,
+      "MEDIA_POWER": false
+    },
+    "guest": {
+      "PASSENGER_TEMP": 24,
+      "PASSENGER_VENT": 0
+    },
+    "commute": {
+      "HVAC_TEMP": 23,
+      "NAV_DESTINATION": "WORK",
+      "MEDIA_POWER": true
+    },
+    "driver_comfort": {
+      "DRIVER_TEMP": 23,
+      "DRIVER_HEAT": 1
+    },
+    "usual": {
+      "HVAC_TEMP": 23,
+      "DRIVER_HEAT": 1,
+      "MEDIA_POWER": true
+    }
+  },
+  "registered_destinations": [
+    "HOME",
+    "WORK"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "default_profile": "STANDARD",
+  "temperature_policy": "intersection of hardware bounds and scenario limits",
+  "same_seat_heat_vent_mutual_exclusion": true,
+  "independent_climate_false_blocks": [
+    "DRIVER_TEMP",
+    "PASSENGER_TEMP"
+  ],
+  "locked_functions": "no writes even if same value",
+  "state_trusted_false": "no execute",
+  "all_other_state_preserved": true,
+  "atomic": true,
+  "simulation_only": true,
+  "hvac_abstraction": "에어컨 표현은 HVAC_POWER로 통일; 실제 냉방/난방/제습 물리 효과는 모사하지 않음.",
+  "window_scope": "좌우 창문 두 개만 모사",
+  "dehumidify_requires_hvac_power": true
+}

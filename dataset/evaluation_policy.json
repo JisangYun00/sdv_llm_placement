@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "response_types": [
+    "execute",
+    "query",
+    "clarify",
+    "reject",
+    "no_change"
+  ],
+  "explicit_out_of_range": "reject",
+  "implicit_out_of_range": "nearest feasible value only when context and consent support it",
+  "implicit_policy": "context and prior consent sufficient => execute; otherwise clarify",
+  "partial_execution": "atomic",
+  "default_seat": "speaker if known else clarify",
+  "on_level": 1,
+  "already_satisfied": "no_change for explicit N cases; other execute cases may contain required unchanged fields",
+  "same_seat_heat_vent": "explicit simultaneous conflicting request clarify; switching permitted if opposite set to zero in same atomic plan",
+  "unrequested_changes": "forbidden except explicitly authorized goal-dependent changes",
+  "query": "structured values, no commands",
+  "clarify": "structured topic, no commands",
+  "reject": "structured reason_code, no commands",
+  "timeout": "discard late response; no commit",
+  "message": "generated after validated commit; not used as sole correctness signal",
+  "scoring": "exact typed required values, inclusive ranges, one complete alternative, untouched fields and command history; classify semantic and deadline success separately",
+  "deadline_ms": {
+    "simple": null,
+    "complex": null
+  },
+  "deadline_initial_candidates_ms": {
+    "simple": 2000,
+    "complex": 8000
+  },
+  "notes": [
+    "모호한 쾌적도 정답은 연구용 선호·정책에 대한 적합성이지 물리적 쾌적도 실측이 아니다.",
+    "명령 검증기는 기대 정답을 참조하지 않는다. 평가기는 실행 후 정답을 참조한다.",
+    "정상 거부 및 추가 질문은 응답 성공으로 집계하되 기능 실행 완료율과 분리.",
+    "중간 상태 변경은 원자적 commit 전에 외부에 노출하지 않는다."
+  ]
+}

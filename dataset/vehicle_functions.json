@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.0",
+  "functions": {
+    "HVAC_POWER": {
+      "default": true,
+      "type": "boolean"
+    },
+    "DEHUMIDIFY": {
+      "default": false,
+      "type": "boolean"
+    },
+    "STEERING_HEAT": {
+      "default": false,
+      "type": "boolean"
+    },
+    "MEDIA_POWER": {
+      "default": false,
+      "type": "boolean"
+    },
+    "HVAC_TEMP": {
+      "default": 24,
+      "type": "integer",
+      "min": 16,
+      "max": 30
+    },
+    "DRIVER_TEMP": {
+      "default": 24,
+      "type": "integer",
+      "min": 16,
+      "max": 30
+    },
+    "PASSENGER_TEMP": {
+      "default": 24,
+      "type": "integer",
+      "min": 16,
+      "max": 30
+    },
+    "HVAC_FAN": {
+      "default": 3,
+      "type": "integer",
+      "min": 0,
+      "max": 5
+    },
+    "AIR_CIRCULATION": {
+      "default": "RECIRC",
+      "type": "string",
+      "enum": [
+        "RECIRC",
+        "FRESH"
+      ]
+    },
+    "DRIVER_HEAT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "PASSENGER_HEAT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "REAR_LEFT_HEAT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "REAR_RIGHT_HEAT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "DRIVER_VENT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "PASSENGER_VENT": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 3
+    },
+    "LEFT_WINDOW": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 100
+    },
+    "RIGHT_WINDOW": {
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 100
+    },
+    "MEDIA_VOLUME": {
+      "default": 30,
+      "type": "integer",
+      "min": 0,
+      "max": 100
+    },
+    "AMBIENT_LIGHT": {
+      "default": 50,
+      "type": "integer",
+      "min": 0,
+      "max": 100
+    },
+    "NAV_DESTINATION": {
+      "default": "NONE",
+      "type": "string",
+      "enum": [
+        "NONE",
+        "HOME",
+        "WORK"
+      ]
+    }
+  },
+  "profiles": {
+    "STANDARD": {},
+    "EXTENDED_TEMP": {
+      "HVAC_TEMP": {
+        "min": 16,
+        "max": 32
+      }
+    }
+  },
+  "read_only_query_fields": {
+    "LEFT_WINDOW_OPEN": "LEFT_WINDOW > 0"
+  },
+  "unsupported": [
+    "REAR_SEAT_VENT",
+    "AUTONOMOUS_DRIVING",
+    "STEERING_CONTROL",
+    "BRAKING",
+    "ACCELERATION"
+  ]
+}

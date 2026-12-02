@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "response_type",
+    "commands",
+    "query_values",
+    "clarification_topic",
+    "reason_code"
+  ],
+  "properties": {
+    "response_type": {
+      "enum": [
+        "execute",
+        "query",
+        "clarify",
+        "reject",
+        "no_change"
+      ]
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "function",
+          "value"
+        ],
+        "properties": {
+          "function": {
+            "enum": [
+              "HVAC_POWER",
+              "DEHUMIDIFY",
+              "STEERING_HEAT",
+              "MEDIA_POWER",
+              "HVAC_TEMP",
+              "DRIVER_TEMP",
+              "PASSENGER_TEMP",
+              "HVAC_FAN",
+              "AIR_CIRCULATION",
+              "DRIVER_HEAT",
+              "PASSENGER_HEAT",
+              "REAR_LEFT_HEAT",
+              "REAR_RIGHT_HEAT",
+              "DRIVER_VENT",
+              "PASSENGER_VENT",
+              "LEFT_WINDOW",
+              "RIGHT_WINDOW",
+              "MEDIA_VOLUME",
+              "AMBIENT_LIGHT",
+              "NAV_DESTINATION"
+            ]
+          },
+          "value": {
+            "type": [
+              "boolean",
+              "integer",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "query_values": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "integer",
+          "string"
+        ]
+      }
+    },
+    "clarification_topic": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

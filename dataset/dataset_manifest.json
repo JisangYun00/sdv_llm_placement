@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "scenario_count": 96,
+  "core_count": 60,
+  "smoke_count": 12,
+  "validation": "offline static and reference evaluator only; hardware/API not tested",
+  "files": {
+    "README.md": "1fe796aa1b69c1ae492eece230e95a6a29703628a8fb501c40087cf7643b1d7a",
+    "ai_scenarios_96.json": "ff702c681c0b5603044d33d13f4d1532a9780987de4c1eb799d3b04fb031a453",
+    "core_scenarios_60.json": "c4abb2164b67b8df72f804491d7cff26ae867e24e80c4b07e1131a7b95478fd3",
+    "evaluation_policy.json": "e0ec08c65e5acb5e7c226d9f80791c39bcb7c86534f44fb7747cde07d334d093",
+    "experiment_spec.json": "8e8aca448798faa14ed3f94f22a45d2271205d99dee238485ec91cec2276db75",
+    "response_schema.json": "63ae6a6fa12314b915247d65ac19ce8d3fc9c0f1a29a90fcfc64176b5c86ff0b",
+    "smoke_test_12.json": "db1ad837a2e8da1d94687b5523e87855db198a7d0a00c4a6db8136e36b029b5e",
+    "user_preferences.json": "b24217f85b80919129785f01cb58ce6315a846bc5fd8bcfc697a6f81410f7807",
+    "validate_dataset.py": "71d029463a81bc86c6ec3b84d7810264a2a1dfb16a95014a6f1bebe49a45f888",
+    "vehicle_constraints.json": "42a0c70e696f78beb96277fcdf2a1d252f944a76d61266d103f6a95ab30cda64",
+    "vehicle_functions.json": "8cf6aa81cecd9341657b6f15b589750f64af3f2d102db4d362b2394f0b69c172"
+  }
+}

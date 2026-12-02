@@ -1,0 +1,99 @@
+{
+  "hardware": {
+    "jetson": null,
+    "ram": null,
+    "jetpack": null,
+    "runtime": "Ollama",
+    "local_model": null,
+    "cloud_provider": "GroqCloud",
+    "cloud_model": null
+  },
+  "conditions": [
+    {
+      "id": "TS01",
+      "architecture": "baseline",
+      "vehicle_load": "low"
+    },
+    {
+      "id": "TS02",
+      "architecture": "baseline",
+      "vehicle_load": "high"
+    },
+    {
+      "id": "TS03",
+      "architecture": "local_shared",
+      "vehicle_load": "low"
+    },
+    {
+      "id": "TS04",
+      "architecture": "local_shared",
+      "vehicle_load": "high"
+    },
+    {
+      "id": "TS05",
+      "architecture": "local_isolated",
+      "vehicle_load": "low"
+    },
+    {
+      "id": "TS06",
+      "architecture": "local_isolated",
+      "vehicle_load": "high"
+    },
+    {
+      "id": "TS07",
+      "architecture": "cloud",
+      "vehicle_load": "low"
+    },
+    {
+      "id": "TS08",
+      "architecture": "cloud",
+      "vehicle_load": "high"
+    }
+  ],
+  "period_ms": 20,
+  "vehicle_requests_per_second_initial": {
+    "low": 10,
+    "high": 100
+  },
+  "arrival_interval_seconds": 10,
+  "core_requests_per_run": 60,
+  "measurement_seconds": 600,
+  "repeats_initial": 3,
+  "repeats_target": 5,
+  "deadline_status": "pilot_required",
+  "deadline_candidates_ms": {
+    "simple": 2000,
+    "complex": 8000
+  },
+  "schedule": "fixed open-loop; one in-flight request; if busy at arrival record queue/drop per frozen policy (recommended queue with deadline from arrival); late responses discarded",
+  "freeze_before_main": [
+    "hardware",
+    "model IDs and digest",
+    "quantization",
+    "context and generation limits",
+    "CPU masks incl runner threads",
+    "power and cooling",
+    "vehicle work and arrival rates",
+    "deadlines",
+    "queue policy",
+    "cloud quota",
+    "prompt hash"
+  ],
+  "local_settings_proposed": {
+    "temperature": 0,
+    "num_parallel": 1,
+    "max_loaded_models": 1,
+    "think": false
+  },
+  "metrics": [
+    "vehicle P99",
+    "vehicle median",
+    "deadline miss incl skipped",
+    "AI on-time correct completion",
+    "AI semantic correctness",
+    "AI latency",
+    "active inference overlap",
+    "CPU GPU RAM temperature clocks"
+  ],
+  "limitations": "동일 Jetson 모의 SW; Cloud와 Local 모델이 다르면 배치 시나리오 비교. Virtual Zone/Hybrid 구현 제외."
+}
