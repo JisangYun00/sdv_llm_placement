@@ -1,0 +1,5 @@
+# The Jetson runs Python 3.8.10 (recorded 2026-11-24), so lint for 3.8 syntax.
+target-version = "py38"
+line-length = 100
+# dataset/ is the frozen v1.0 dataset; its files are pinned by dataset_manifest.json hashes.
+extend-exclude = ["dataset"]

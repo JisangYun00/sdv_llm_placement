@@ -1,0 +1,61 @@
+{
+  "architectures": ["baseline", "local", "cloud", "selective"],
+  "loads": ["low", "high"],
+  "questions": 60,
+  "repeats": 1,
+  "seed": 20261201,
+  "interval_s": 10,
+  "deadline_ms": {"simple": null, "complex": null},
+  "warmup_s": null,
+
+  "period_ms": 20,
+  "vehicle_deadline_ms": 20,
+  "vehicle_iterations": null,
+  "background_rate": {"low": 0, "high": null},
+  "background_iterations": null,
+  "background_workers": null,
+  "monitor_interval_s": 0.2,
+
+  "local_model": null,
+  "ollama_url": "http://127.0.0.1:11434",
+  "ollama_version": null,
+  "model_digest": null,
+  "local_gpu_mode": null,
+  "local_threads": null,
+  "num_ctx": null,
+  "ollama_think": null,
+  "max_tokens": null,
+  "temperature": 0,
+
+  "cloud_provider": "claude_cli",
+  "cloud_model": null,
+  "cloud_extra": {},
+  "claude_cli_confirmed": false,
+  "claude_cli_version": null,
+  "allow_paid_anthropic_api": false,
+  "allow_paid_openai_api": false,
+  "cloud_limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "estimated_tokens_per_call": null,
+    "budget_fraction": 0.8
+  },
+
+  "selective_local_budget_ms": null,
+  "parallel_policy": "local_judge",
+
+  "hardware": {
+    "jetson": "AGX Orin Developer Kit",
+    "jetpack": "5.1.x",
+    "l4t": "R35.6.4",
+    "os_kernel": "5.10.216-tegra",
+    "ram": null,
+    "power_mode": null,
+    "clock_policy": null,
+    "cooling": null,
+    "network": null
+  },
+  "pilot_confirmed": false
+}

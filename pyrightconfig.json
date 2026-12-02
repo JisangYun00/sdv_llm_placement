@@ -1,0 +1,7 @@
+{
+  "include": ["core", "service", "vehicle", "experiment", "analysis", "tests"],
+  "exclude": ["dataset"],
+  "extraPaths": ["."],
+  "pythonVersion": "3.8",
+  "typeCheckingMode": "basic"
+}
