@@ -128,3 +128,7 @@ experiment/runner.py      requests.jsonl 한 줄 기록
 ## Codex CLI 예비실험 (dev)
 
 [설치 및 실행 안내](docs/codex_backend.md). 본 실험 전에 모델, 버전, 사용량 및 안전 옵션 검증 필요.
+
+## 연구용 실행 및 수치 보고서 (dev v5)
+
+기존 v4 기능 진단과 별도로 고정 Smoke/Core/Full/Offline 데이터셋을 실행하고 사진 촬영용 TXT와 CSV/JSON을 저장한다. 그래프와 ZIP은 자동 생성하지 않는다. 자세한 사용법 및 측정 한계는 [docs/research_v5.md](docs/research_v5.md)를 참조.

@@ -212,6 +212,14 @@ def parse_events(stdout: str, returncode=0, stderr="", *,
     return usage
 
 
+def _allow_known_warning(c: dict) -> bool:
+    """Explicit, version-bound consent; parser still requires only code_mode_host."""
+    return bool((c.get("codex_pilot_allow_nonfatal") is True
+                 and c.get("pilot_confirmed") is False)
+                or (c.get("codex_research_allow_known_warning") is True
+                    and c.get("codex_cli_version") == "codex-cli 0.173.0"))
+
+
 def invoke(c: dict, messages: list, deadline_ns: int) -> tuple:
     if c.get("codex_cli_confirmed") is not True:
         raise CallError("cli_usage_confirmation_required")
@@ -241,8 +249,7 @@ def invoke(c: dict, messages: list, deadline_ns: int) -> tuple:
         raw = answer.read_text(encoding="utf-8").strip() if answer.is_file() else None
         diagnostics = {}
         usage = parse_events(done.stdout, done.returncode, done.stderr,
-            pilot_allow_nonfatal=(c.get("codex_pilot_allow_nonfatal") is True
-                                  and c.get("pilot_confirmed") is False),
+            pilot_allow_nonfatal=_allow_known_warning(c),
             final_answer=raw, diagnostics_out=diagnostics)
         if raw is None:
             error = CallError("codex_missing_answer")
