@@ -99,6 +99,14 @@ class Models:
                 raise CallError("invalid_json") from None
         except Exception as error:
             row["error"] = getattr(error, "kind", type(error).__name__)
+            if provider == "cloud" and self.c.get("cloud_provider") == "codex_cli":
+                usage = getattr(error, "codex_usage", None)
+                if usage is not None:
+                    row["usage"] = usage
+                    actual = usage.get("total_tokens")
+                diagnostics = getattr(error, "codex_diagnostics", None)
+                if diagnostics is not None:
+                    row["codex_diagnostics"] = diagnostics
             raise
         finally:
             if reserved is not None:

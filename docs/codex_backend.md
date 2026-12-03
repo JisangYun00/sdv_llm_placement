@@ -10,3 +10,11 @@
 - `results/codex_pilot/`에 예비실험 설정, `pilot/` 호출 로그, 자체 quota 장부 생성. 하루 최대 3회 및 1회 10000토큰 예약이라는 내부 안전 상한(공식 구독 한도 아님). 실패 호출도 예약 유지. 이 장부는 다른 결과 경로/다른 프로그램의 사용량을 알지 못함. 사용량 초과는 재시도 금지. 자동 추가 결제는 코드에서 요청하지 않지만 계정의 크레딧 정책까지 보장하지 않음.
 - 모델명, CLI 버전, 실제 공급자 사용 한도, Deadline, 차량 SW 부하 등은 예비실험 후 확정. pilot_confirmed=false 유지. 본 실험 기본 8조건 및 Selective/Parallel 로직 유지. 10조건 변경은 별도 협의.
 - `python -m unittest discover -s tests -v` (Windows에서 fcntl 의존 테스트가 실패할 경우 Jetson에서 전체 실행), `bash bringup/experiment.sh mock --out /tmp/sdv_mock_codex` (새 경로 사용). 신규 테스트는 모의 subprocess를 사용하므로 구독 사용량 없음.
+
+## v2 (Codex CLI 0.173.0)
+
+- 실행별 기능 제한에 code_mode/host, skill_search, multi_agent 등을 추가. 제거된 feature는 설정하지 않음. CLI 자체 지시와 도구 노출은 완전히 제거된다고 보장하지 않음.
+- `error` item은 CLI 오류로 별도 분류하고 `todo_list`를 포함한 실제 도구/계획 활동은 계속 폐기. 미확인 이벤트도 차단.
+- 실패한 호출의 `usage` (공급자 보고값이 있을 때만) 및 `codex_diagnostics`를 호출 로그에 보존. 이벤트 이름만 기록하고 도구 인자/출력이나 stderr 원문은 보존하지 않음.
+- 프롬프트에 도구 사용 금지 문구 추가. 이전 v1 예비실험과 분리하고 본 실험 전 프롬프트/모델 고정 필요.
+- `python -m service.codex_diagnostic`으로 최근 호출 로그의 오류, 이벤트 종류, 토큰 확인. 실제 AI 호출 없음.

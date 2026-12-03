@@ -67,9 +67,35 @@ def _failure(text: str) -> CallError:
     return CallError("codex_cli_failed")
 
 
-def parse_events(stdout: str) -> dict:
-    """Reject failed turns and tool activity; return only provider-reported usage."""
-    completed = []
+# Feature names verified against the rust-v0.173.0 release source.
+_DISABLED = ("shell_tool", "unified_exec", "apps", "hooks", "code_mode",
+             "code_mode_only", "code_mode_host", "skill_search", "multi_agent",
+             "multi_agent_v2", "tool_suggest", "sleep_tool", "standalone_web_search")
+_TOOL_ITEMS = {"command_execution", "file_change", "mcp_tool_call",
+               "collab_tool_call", "web_search", "todo_list", "plan"}
+
+
+def _usage(u):
+    if not isinstance(u, dict):
+        u = {}
+    usage = {k: u[k] for k in ("input_tokens", "cached_input_tokens",
+             "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens")
+             if type(u.get(k)) is int and u[k] >= 0}
+    usage["total_tokens"] = (usage["input_tokens"] + usage["output_tokens"]
+                             if "input_tokens" in usage and "output_tokens" in usage else None)
+    return usage
+
+
+def _safe_type(value):
+    # Only event identifiers, never arbitrary payloads, commands or credentials.
+    import re
+    return value if isinstance(value, str) and re.fullmatch(r"[a-z_][a-z0-9_.]{0,63}", value) else "unknown"
+
+
+def parse_events(stdout: str, returncode=0, stderr="") -> dict:
+    """Inspect the entire stream; retain reported usage even on rejected turns."""
+    completed, failures, blocked, item_errors, unknown = [], [], [], [], []
+    malformed = False
     for line in stdout.splitlines():
         if not line.strip():
             continue
@@ -79,24 +105,52 @@ def parse_events(stdout: str) -> dict:
             if not isinstance(kind, str):
                 raise ValueError
         except (ValueError, KeyError, TypeError):
-            raise CallError("codex_invalid_event") from None
+            malformed = True
+            continue
         if kind in ("turn.failed", "error"):
-            raise _failure(json.dumps(event))
-        if kind.startswith("item."):
-            item = event.get("item") or {}
-            # Never accept a tool-assisted answer as a model-only measurement.
-            if not isinstance(item, dict) or item.get("type") not in ("agent_message", "reasoning", "plan"):
-                raise CallError("codex_tool_activity")
-        if kind == "turn.completed":
-            completed.append(event.get("usage") or {})
-    if len(completed) != 1 or not isinstance(completed[0], dict):
-        raise CallError("codex_incomplete_turn")
-    u = completed[0]
-    usage = {k: u[k] for k in ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
-             if type(u.get(k)) is int and u[k] >= 0}
-    # Cached input is part of input_tokens; reasoning is part of output_tokens.
-    usage["total_tokens"] = (usage["input_tokens"] + usage["output_tokens"]
-                             if "input_tokens" in usage and "output_tokens" in usage else None)
+            failures.append(_failure(json.dumps(event)))
+        elif kind in ("item.started", "item.updated", "item.completed"):
+            item = event.get("item")
+            typ = item.get("type") if isinstance(item, dict) else None
+            if typ in ("agent_message", "reasoning"):
+                continue
+            if typ == "error":
+                item_errors.append("error")
+                failures.append(_failure(json.dumps(item)))
+            elif isinstance(typ, str) and typ in _TOOL_ITEMS:
+                blocked.append(typ)
+            else:
+                unknown.append(_safe_type(typ))
+        elif kind == "turn.completed":
+            completed.append(event.get("usage", {}))
+        elif kind not in ("thread.started", "turn.started"):
+            unknown.append(_safe_type(kind))
+    usage = _usage(completed[0]) if len(completed) == 1 else _usage({})
+    if returncode:
+        failures.append(_failure(stderr))
+    error = next((e for e in failures if e.kind == "http_429"), None)
+    if error is None:
+        error = next((e for e in failures if e.kind == "codex_chatgpt_login_required"), None)
+    if error is None:
+        if blocked:
+            error = CallError("codex_tool_activity", "Blocked: " + ", ".join(sorted(set(blocked))))
+        elif unknown:
+            error = CallError("codex_unknown_event", "Unknown: " + ", ".join(sorted(set(unknown))))
+        elif item_errors:
+            error = CallError("codex_item_error", "CLI reported an error item")
+        elif failures:
+            error = failures[0]
+        elif malformed:
+            error = CallError("codex_invalid_event")
+        elif len(completed) != 1 or not isinstance(completed[0], dict):
+            error = CallError("codex_incomplete_turn")
+    if error is not None:
+        error.codex_usage = usage
+        error.codex_diagnostics = {"blocked_items": sorted(set(blocked)),
+            "unknown_events": sorted(set(unknown)), "error_items": len(item_errors),
+            "malformed_events": malformed, "completed_turns": len(completed),
+            "returncode": returncode}
+        raise error
     return usage
 
 
@@ -112,29 +166,33 @@ def invoke(c: dict, messages: list, deadline_ns: int) -> tuple:
         answer = Path(td) / "answer.json"
         # Codex exec has one prompt channel. Preserve the common system/user contents,
         # but disclose the role framing difference relative to HTTP/Ollama.
-        prompt = messages[0]["content"] + "\n\n" + messages[1]["content"]
+        prompt = (messages[0]["content"] + "\n\n" + messages[1]["content"]
+                  + "\n\nReturn the JSON plan directly. Do not call tools, inspect files, "
+                    "run commands, search, delegate, or create a task plan.")
         cmd = [binary(c), "-a", "never", "exec", "--skip-git-repo-check",
                "--sandbox", "read-only", "--json", "--ephemeral", "--ignore-user-config",
                "-c", 'forced_login_method="chatgpt"', "-c", 'model_provider="openai"',
                "-c", 'web_search="disabled"', "-c", "mcp_servers={}",
-               "-c", "features.shell_tool=false", "-c", "features.unified_exec=false",
-               "-c", "features.apps=false", "-c", "features.hooks=false",
                "--output-last-message", str(answer)]
+        for feature in _DISABLED:
+            cmd += ["-c", "features." + feature + "=false"]
         if c.get("cloud_model"):
             cmd += ["--model", c["cloud_model"]]
         # No automatic model substitutions, retries, or API-key fallback.
         done = _run(cmd + ["-"], env, remaining, input=prompt, cwd=td)
-        if done.returncode:
-            raise _failure(done.stdout + " " + done.stderr)
-        usage = parse_events(done.stdout)
+        usage = parse_events(done.stdout, done.returncode, done.stderr)
         if not answer.is_file():
-            raise CallError("codex_missing_answer")
+            error = CallError("codex_missing_answer")
+            error.codex_usage = usage
+            raise error
         raw = answer.read_text(encoding="utf-8").strip()
         try:
             if not isinstance(json.loads(raw), dict):
                 raise ValueError
         except ValueError:
-            raise CallError("invalid_json") from None
+            error = CallError("invalid_json")
+            error.codex_usage = usage
+            raise error from None
     return raw, usage, {"cli_duration_ms": (time.monotonic_ns() - start) / 1e6,
                         "cli_version": c.get("codex_cli_version"),
                         "cloud_model_requested": c.get("cloud_model")}

@@ -60,13 +60,54 @@ class CodexTests(unittest.TestCase):
             self.assertIn("--ignore-user-config", cmd)
             self.assertIn("--ephemeral", cmd)
             self.assertIn('forced_login_method="chatgpt"', cmd)
-            self.assertEqual(kwargs["input"], "system\n\nuser")
+            self.assertTrue(kwargs["input"].startswith("system\n\nuser\n\n"))
+            self.assertIn("features.code_mode_host=false", cmd)
+            self.assertIn("Do not call tools", kwargs["input"])
             return subprocess.CompletedProcess(cmd, 0, '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":3}}', "")
         c = {"codex_cli_confirmed": True, "cloud_model": "test-model"}
         with patch.dict(os.environ, dict(HOME=str(Path.home()), USERPROFILE=str(Path.home())), clear=True), patch.object(codex_cli, "_run", side_effect=fake):
             raw, usage, _ = codex_cli.invoke(c, [{"content":"system"},{"content":"user"}], time.monotonic_ns()+int(10e9))
         self.assertEqual(json.loads(raw), {"ok": True})
         self.assertEqual(usage["total_tokens"], 13)
+
+    def test_error_item_is_not_tool_activity(self):
+        stream = '\n'.join(['{"type":"item.completed","item":{"type":"error","message":"private text"}}',
+                            '{"type":"turn.completed","usage":{"input_tokens":100,"output_tokens":5}}'])
+        with self.assertRaises(CallError) as ctx:
+            codex_cli.parse_events(stream)
+        self.assertEqual(ctx.exception.kind, "codex_item_error")
+        self.assertEqual(ctx.exception.codex_usage["total_tokens"], 105)
+        self.assertNotIn("private text", str(ctx.exception.codex_diagnostics))
+
+    def test_all_tool_types_remain_blocked(self):
+        for typ in ("command_execution", "file_change", "mcp_tool_call", "collab_tool_call", "web_search", "todo_list", "plan"):
+            with self.subTest(typ=typ), self.assertRaises(CallError) as ctx:
+                codex_cli.parse_events(json.dumps({"type":"item.started","item":{"type":typ}}))
+            self.assertEqual(ctx.exception.kind, "codex_tool_activity")
+            self.assertEqual(ctx.exception.codex_diagnostics["blocked_items"], [typ])
+
+    def test_unknown_event_fails_closed(self):
+        for event in ({"type":"item.started","item":{"type":"future_tool"}}, {"type":"future.event"}):
+            with self.assertRaises(CallError) as ctx:
+                codex_cli.parse_events(json.dumps(event))
+            self.assertEqual(ctx.exception.kind, "codex_unknown_event")
+
+    def test_quota_priority_and_usage_on_failure(self):
+        stream = '\n'.join(['{"type":"item.started","item":{"type":"command_execution"}}',
+                            '{"type":"turn.failed","error":{"message":"usage limit"}}',
+                            '{"type":"turn.completed","usage":{"input_tokens":20,"output_tokens":3}}'])
+        with self.assertRaises(CallError) as ctx:
+            codex_cli.parse_events(stream)
+        self.assertEqual(ctx.exception.kind, "http_429")
+        self.assertEqual(ctx.exception.codex_usage["total_tokens"], 23)
+
+    def test_normal_event_stream(self):
+        stream = '\n'.join(json.dumps(x) for x in [
+            {"type":"thread.started"}, {"type":"turn.started"},
+            {"type":"item.completed","item":{"type":"reasoning"}},
+            {"type":"item.completed","item":{"type":"agent_message"}},
+            {"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}])
+        self.assertEqual(codex_cli.parse_events(stream)["total_tokens"], 12)
 
     def test_timeout(self):
         with patch("subprocess.run", side_effect=subprocess.TimeoutExpired([], 1)):
