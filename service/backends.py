@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 from core.prompt import compact, messages
-from service import claude_cli
+from service import claude_cli, codex_cli
 from service.errors import CallError
 
 NOW = time.monotonic_ns
@@ -30,7 +30,7 @@ _HTTP = {
         "allow_paid_openai_api",
     ),
 }
-CLOUD_PROVIDERS = ("claude_cli",) + tuple(_HTTP)
+CLOUD_PROVIDERS = ("claude_cli", "codex_cli") + tuple(_HTTP)
 
 
 def check_cloud(c: dict) -> None:
@@ -38,6 +38,9 @@ def check_cloud(c: dict) -> None:
     provider = c["cloud_provider"]
     if provider == "claude_cli":
         claude_cli.check(c)
+        return
+    if provider == "codex_cli":
+        codex_cli.check(c)
         return
     if provider not in _HTTP:
         raise ValueError(f"cloud_provider must be one of {CLOUD_PROVIDERS}")
@@ -60,6 +63,8 @@ class Models:
     ) -> dict:
         start = NOW()
         row = {"scenario": scenario["id"], "provider": provider, "stage": stage, "start_ns": start}
+        if provider == "cloud":
+            row["cloud_provider"] = self.c.get("cloud_provider")
         reserved = actual = None
         try:
             if deadline_ns <= start:
@@ -71,6 +76,11 @@ class Models:
                 return oracle(scenario)
             if provider == "local":
                 raw, row["usage"] = self._ollama(msg, deadline_ns)
+            elif self.c["cloud_provider"] == "codex_cli":
+                reserved = self.quota.reserve()
+                raw, row["usage"], meta = codex_cli.invoke(self.c, msg, deadline_ns)
+                row.update(meta)
+                actual = row["usage"].get("total_tokens")
             elif self.c["cloud_provider"] == "claude_cli":
                 reserved = self.quota.reserve()
                 raw, row["usage"], meta = claude_cli.invoke(self.c, msg, deadline_ns)

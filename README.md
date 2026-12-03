@@ -124,3 +124,7 @@ experiment/runner.py      requests.jsonl 한 줄 기록
 - `SDV_Experiment_Kit_v0_3`: CPU 코어 분리 비교 설계 (30조건). 옮긴 코드 없음
 
 옮기지 않은 v0.5 기능과 이유는 [docs/design.md](docs/design.md) 참고.
+
+## Codex CLI 예비실험 (dev)
+
+[설치 및 실행 안내](docs/codex_backend.md). 본 실험 전에 모델, 버전, 사용량 및 안전 옵션 검증 필요.

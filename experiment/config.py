@@ -113,6 +113,8 @@ def _needed(key: str, c: dict) -> bool:
         return any(uses_cloud(a) for a in archs)
     if key == "claude_cli_version":
         return any(uses_cloud(a) for a in archs) and c["cloud_provider"] == "claude_cli"
+    if key == "codex_cli_version":
+        return any(uses_cloud(a) for a in archs) and c["cloud_provider"] == "codex_cli"
     if key == "selective_local_budget_ms":
         return "selective" in archs
     return True
