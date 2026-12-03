@@ -235,7 +235,7 @@ def main(argv=None):
     p.add_argument('--allow-code-mode-warning',action='store_true',help='explicitly permit only the known 0.173.0 host warning under existing safeguards')
     p.add_argument('--interval',type=float,default=None)
     p.add_argument('--deadline',type=float,default=None)
-    p.add_argument('--selective-policy',choices=('legacy','validated'),default='validated')
+    p.add_argument('--selective-policy',choices=('legacy','validated','risk_aware'),default='risk_aware')
     p.add_argument('--parallel-policy',choices=('local_judge','strict_agreement','validated_cloud_priority'),default='validated_cloud_priority')
     p.add_argument('--local-budget-ms',type=int,default=5000)
     p.add_argument('--repeats',type=int,choices=(1,3,5),default=1)

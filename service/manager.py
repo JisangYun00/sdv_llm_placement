@@ -13,6 +13,7 @@ import jsonschema
 
 from core.command import shape, validate
 from service.errors import QUOTA_KINDS, CallError
+from service.intent_risk import risk_reason
 
 
 def new_route() -> dict:
@@ -51,10 +52,13 @@ def handle(
         )
         try:
             a = call("local", deadline=local_deadline)
-            if c.get("selective_policy") == "validated" and not valid_policy(a):
+            policy = c.get("selective_policy", "legacy")
+            if policy in ("validated", "risk_aware") and not valid_policy(a):
                 route["fallback_reason"] = "local_policy_invalid"
+            elif policy == "risk_aware" and risk_reason(scenario["request"], a):
+                route["fallback_reason"] = risk_reason(scenario["request"], a)
             else:
-                trace("local", "shape_policy_pass" if c.get("selective_policy") == "validated" else "shape_pass")
+                trace("local", "risk_screen_pass" if policy == "risk_aware" else ("shape_policy_pass" if policy == "validated" else "shape_pass"))
                 return a
         except (CallError, KeyError, ValueError, jsonschema.ValidationError) as error:
             # Local gave no usable answer: timeout, transport, invalid JSON or shape. A valid

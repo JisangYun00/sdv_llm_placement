@@ -68,6 +68,8 @@ def detail(root, runs=None, requests=None):
     # Full question and stored response including error detail, no inferred ground truth.
     import json
     (dest/'26_question_evidence.txt').write_text(meta+'\n\n'+'\n\n'.join(json.dumps({k:q.get(k) for k in ('architecture','load','repeat','scenario','request','expected_response_type','expected','response','candidate_calls','semantic_correct','on_time_correct','error','detail','decision','reason')},ensure_ascii=False) for q in qs),encoding='utf-8')
+    from analysis.selective_audit import audit
+    audit(root, meta)
     return combined
 
 
