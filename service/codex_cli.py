@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -92,10 +93,30 @@ def _safe_type(value):
     return value if isinstance(value, str) and re.fullmatch(r"[a-z_][a-z0-9_.]{0,63}", value) else "unknown"
 
 
-def parse_events(stdout: str, returncode=0, stderr="") -> dict:
+def _error_category(message):
+    """Classify locally; never persist arbitrary provider text or credentials."""
+    if not isinstance(message, str):
+        return "missing_message"
+    text = message.lower()
+    for category, terms in (
+        ("code_mode_host", ("code-mode host", "code mode is unavailable", "codex-code-mode-host")),
+        ("feature_configuration", ("deprecated feature", "unknown feature", "removed feature")),
+        ("sandbox", ("sandbox", "permission denied")),
+        ("network", ("connection", "network", "timeout", "timed out")),
+        ("authentication", ("unauthorized", "authentication", "not logged in", "forbidden", "401", "403")),
+        ("quota", ("rate limit", "usage limit", "quota", "429", "credits")),
+    ):
+        if any(term in text for term in terms):
+            return category
+    return "unclassified"
+
+
+def parse_events(stdout: str, returncode=0, stderr="", *,
+                 pilot_allow_nonfatal=False, final_answer=None, diagnostics_out=None) -> dict:
     """Inspect the entire stream; retain reported usage even on rejected turns."""
     completed, failures, blocked, item_errors, unknown = [], [], [], [], []
     malformed = False
+    final_messages, error_categories, error_fingerprints = [], [], []
     for line in stdout.splitlines():
         if not line.strip():
             continue
@@ -113,9 +134,15 @@ def parse_events(stdout: str, returncode=0, stderr="") -> dict:
             item = event.get("item")
             typ = item.get("type") if isinstance(item, dict) else None
             if typ in ("agent_message", "reasoning"):
+                if typ == "agent_message" and kind == "item.completed":
+                    final_messages.append(item.get("text"))
                 continue
             if typ == "error":
                 item_errors.append("error")
+                message = item.get("message")
+                error_categories.append(_error_category(message))
+                if isinstance(message, str):
+                    error_fingerprints.append(hashlib.sha256(message.encode("utf-8")).hexdigest()[:16])
                 failures.append(_failure(json.dumps(item)))
             elif isinstance(typ, str) and typ in _TOOL_ITEMS:
                 blocked.append(typ)
@@ -125,6 +152,32 @@ def parse_events(stdout: str, returncode=0, stderr="") -> dict:
             completed.append(event.get("usage", {}))
         elif kind not in ("thread.started", "turn.started"):
             unknown.append(_safe_type(kind))
+    # A pilot may inspect a completed response despite a nonfatal error item.
+    # Require the last completed agent message to match the output file exactly
+    # as JSON. This is NOT permission to ignore fatal events or tool activity.
+    matches = False
+    if final_messages and isinstance(final_messages[-1], str) and isinstance(final_answer, str):
+        try:
+            a, b = json.loads(final_messages[-1]), json.loads(final_answer)
+            matches = isinstance(a, dict) and isinstance(b, dict) and a == b
+        except ValueError:
+            pass
+    fatal_stream = any(e.kind in ("http_429", "codex_chatgpt_login_required") for e in failures)
+    # Nonfatal item failures only: a top-level error or turn.failed is never waived.
+    # Count separately rather than infer from process exit status.
+    top_level_failure = False
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+            if isinstance(event, dict) and event.get("type") in ("turn.failed", "error"):
+                top_level_failure = True
+        except ValueError:
+            pass
+    warning_accepted = bool(pilot_allow_nonfatal and item_errors and matches
+        and not returncode and not blocked and not unknown and not malformed
+        and not fatal_stream and not top_level_failure
+        and not set(error_categories) & {"authentication", "quota", "sandbox", "network", "missing_message"}
+        and len(completed) == 1 and isinstance(completed[0], dict))
     usage = _usage(completed[0]) if len(completed) == 1 else _usage({})
     if returncode:
         failures.append(_failure(stderr))
@@ -136,20 +189,25 @@ def parse_events(stdout: str, returncode=0, stderr="") -> dict:
             error = CallError("codex_tool_activity", "Blocked: " + ", ".join(sorted(set(blocked))))
         elif unknown:
             error = CallError("codex_unknown_event", "Unknown: " + ", ".join(sorted(set(unknown))))
-        elif item_errors:
-            error = CallError("codex_item_error", "CLI reported an error item")
-        elif failures:
+        elif item_errors and not warning_accepted:
+            error = CallError("codex_item_error", "CLI reported an error item: " + ", ".join(sorted(set(error_categories))))
+        elif failures and not warning_accepted:
             error = failures[0]
         elif malformed:
             error = CallError("codex_invalid_event")
         elif len(completed) != 1 or not isinstance(completed[0], dict):
             error = CallError("codex_incomplete_turn")
-    if error is not None:
-        error.codex_usage = usage
-        error.codex_diagnostics = {"blocked_items": sorted(set(blocked)),
+    diagnostics = {"blocked_items": sorted(set(blocked)),
             "unknown_events": sorted(set(unknown)), "error_items": len(item_errors),
             "malformed_events": malformed, "completed_turns": len(completed),
-            "returncode": returncode}
+            "returncode": returncode, "error_categories": sorted(set(error_categories)),
+            "error_fingerprints": sorted(set(error_fingerprints)),
+            "pilot_warning_accepted": warning_accepted, "final_message_matches": matches}
+    if diagnostics_out is not None:
+        diagnostics_out.update(diagnostics)
+    if error is not None:
+        error.codex_usage = usage
+        error.codex_diagnostics = diagnostics
         raise error
     return usage
 
@@ -180,19 +238,25 @@ def invoke(c: dict, messages: list, deadline_ns: int) -> tuple:
             cmd += ["--model", c["cloud_model"]]
         # No automatic model substitutions, retries, or API-key fallback.
         done = _run(cmd + ["-"], env, remaining, input=prompt, cwd=td)
-        usage = parse_events(done.stdout, done.returncode, done.stderr)
-        if not answer.is_file():
+        raw = answer.read_text(encoding="utf-8").strip() if answer.is_file() else None
+        diagnostics = {}
+        usage = parse_events(done.stdout, done.returncode, done.stderr,
+            pilot_allow_nonfatal=(c.get("codex_pilot_allow_nonfatal") is True
+                                  and c.get("pilot_confirmed") is False),
+            final_answer=raw, diagnostics_out=diagnostics)
+        if raw is None:
             error = CallError("codex_missing_answer")
             error.codex_usage = usage
+            error.codex_diagnostics = diagnostics
             raise error
-        raw = answer.read_text(encoding="utf-8").strip()
         try:
             if not isinstance(json.loads(raw), dict):
                 raise ValueError
         except ValueError:
             error = CallError("invalid_json")
             error.codex_usage = usage
+            error.codex_diagnostics = diagnostics
             raise error from None
     return raw, usage, {"cli_duration_ms": (time.monotonic_ns() - start) / 1e6,
                         "cli_version": c.get("codex_cli_version"),
-                        "cloud_model_requested": c.get("cloud_model")}
+                        "cloud_model_requested": c.get("cloud_model"), "codex_diagnostics": diagnostics}

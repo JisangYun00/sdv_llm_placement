@@ -109,6 +109,63 @@ class CodexTests(unittest.TestCase):
             {"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}])
         self.assertEqual(codex_cli.parse_events(stream)["total_tokens"], 12)
 
+    def test_pilot_completed_nonfatal_item(self):
+        answer = '{"response_type":"execute"}'
+        events = [{"type":"item.completed","item":{"type":"error","message":"Code Mode is unavailable"}},
+                  {"type":"item.completed","item":{"type":"agent_message","text":answer}},
+                  {"type":"turn.completed","usage":{"input_tokens":15253,"output_tokens":52}}]
+        stream = "\n".join(map(json.dumps, events))
+        diagnostics = {}
+        usage = codex_cli.parse_events(stream, pilot_allow_nonfatal=True,
+                                      final_answer=answer, diagnostics_out=diagnostics)
+        self.assertEqual(usage["total_tokens"], 15305)
+        self.assertTrue(diagnostics["pilot_warning_accepted"])
+        self.assertEqual(diagnostics["error_categories"], ["code_mode_host"])
+        with self.assertRaises(CallError):
+            codex_cli.parse_events(stream, final_answer=answer)
+
+    def test_pilot_never_waives_fatal_or_tool_activity(self):
+        answer = '{"ok":true}'
+        tail = [{"type":"item.completed","item":{"type":"agent_message","text":answer}},
+                {"type":"turn.completed","usage":{}}]
+        for event in ({"type":"turn.failed","error":{"message":"bad"}},
+                      {"type":"item.completed","item":{"type":"error","message":"usage limit"}},
+                      {"type":"item.completed","item":{"type":"error","message":"permission denied"}},
+                      {"type":"item.completed","item":{"type":"command_execution"}},
+                      {"type":"future.event"}):
+            stream = "\n".join(map(json.dumps, [event]+tail))
+            with self.subTest(event=event), self.assertRaises(CallError):
+                codex_cli.parse_events(stream, pilot_allow_nonfatal=True, final_answer=answer)
+
+    def test_pilot_requires_matching_final_and_success_exit(self):
+        events = [{"type":"item.completed","item":{"type":"error","message":"nonfatal notice"}},
+                  {"type":"item.completed","item":{"type":"agent_message","text":"{}"}},
+                  {"type":"turn.completed","usage":{}}]
+        stream = "\n".join(map(json.dumps, events))
+        for answer, rc in ((None, 0), ('{"different":true}', 0), ('{}', 1)):
+            with self.assertRaises(CallError):
+                codex_cli.parse_events(stream, rc, pilot_allow_nonfatal=True, final_answer=answer)
+
+    def test_invoke_pilot_warning_and_strict_main(self):
+        answer = '{"ok":true}'
+        stream = "\n".join(map(json.dumps, [
+            {"type":"item.completed","item":{"type":"error","message":"nonfatal notice"}},
+            {"type":"item.completed","item":{"type":"agent_message","text":answer}},
+            {"type":"turn.completed","usage":{"input_tokens":15253,"output_tokens":52}}]))
+        def fake(cmd, env, timeout, **kwargs):
+            Path(cmd[cmd.index("--output-last-message") + 1]).write_text(answer)
+            return subprocess.CompletedProcess(cmd, 0, stream, "")
+        c = {"codex_cli_confirmed":True,"pilot_confirmed":False,"codex_pilot_allow_nonfatal":True}
+        messages = [{"content":"system"},{"content":"user"}]
+        with patch.dict(os.environ, dict(HOME=str(Path.home()), USERPROFILE=str(Path.home())), clear=True), patch.object(codex_cli, "_run", side_effect=fake):
+            raw, usage, meta = codex_cli.invoke(c, messages, time.monotonic_ns()+int(10e9))
+            self.assertEqual(raw, answer)
+            self.assertEqual(usage["total_tokens"], 15305)
+            self.assertTrue(meta["codex_diagnostics"]["pilot_warning_accepted"])
+            c["pilot_confirmed"] = True
+            with self.assertRaises(CallError):
+                codex_cli.invoke(c, messages, time.monotonic_ns()+int(10e9))
+
     def test_timeout(self):
         with patch("subprocess.run", side_effect=subprocess.TimeoutExpired([], 1)):
             with self.assertRaises(CallError) as err:
