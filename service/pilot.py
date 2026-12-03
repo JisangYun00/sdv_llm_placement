@@ -17,8 +17,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("mode", choices=("local", "codex"))
     p.add_argument("--model", help="explicit model for the Codex pilot (otherwise CLI default)")
-    p.add_argument("--daily-tokens", type=int, default=60000, help="local rolling 24h token budget, not provider quota")
-    p.add_argument("--daily-calls", type=int, default=3, help="local rolling 24h call cap")
+    p.add_argument("--daily-tokens", type=int, default=400000, help="local rolling 24h token budget, not provider quota")
+    p.add_argument("--daily-calls", type=int, default=20, help="local rolling 24h call cap")
     p.add_argument("--reserve-tokens", type=int, default=20000, help="conservative estimate per call")
     p.add_argument("--strict", action="store_true", help="reject all CLI error items, even completed pilot turns")
     args = p.parse_args()
@@ -42,8 +42,8 @@ def main():
             print("Codex preflight failed: " + e.kind)
             return 1
         # Local pilot guard only, not OpenAI's subscription quota. One request per invocation.
-        c["cloud_limits"] = dict(rpm=3, rpd=args.daily_calls,
-                                 tpm=max(60000, args.reserve_tokens), tpd=args.daily_tokens,
+        c["cloud_limits"] = dict(rpm=10, rpd=args.daily_calls,
+                                 tpm=max(200000, args.reserve_tokens), tpd=args.daily_tokens,
                                  estimated_tokens_per_call=args.reserve_tokens, budget_fraction=1)
         try:
             used = Quota(c["cloud_limits"], out / "cloud_ledger.jsonl").usage()

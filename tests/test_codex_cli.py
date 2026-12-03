@@ -138,7 +138,7 @@ class CodexTests(unittest.TestCase):
                 codex_cli.parse_events(stream, pilot_allow_nonfatal=True, final_answer=answer)
 
     def test_pilot_requires_matching_final_and_success_exit(self):
-        events = [{"type":"item.completed","item":{"type":"error","message":"nonfatal notice"}},
+        events = [{"type":"item.completed","item":{"type":"error","message":"Code Mode is unavailable because failed to spawn code-mode host"}},
                   {"type":"item.completed","item":{"type":"agent_message","text":"{}"}},
                   {"type":"turn.completed","usage":{}}]
         stream = "\n".join(map(json.dumps, events))
@@ -149,7 +149,7 @@ class CodexTests(unittest.TestCase):
     def test_invoke_pilot_warning_and_strict_main(self):
         answer = '{"ok":true}'
         stream = "\n".join(map(json.dumps, [
-            {"type":"item.completed","item":{"type":"error","message":"nonfatal notice"}},
+            {"type":"item.completed","item":{"type":"error","message":"Code Mode is unavailable because failed to spawn code-mode host"}},
             {"type":"item.completed","item":{"type":"agent_message","text":answer}},
             {"type":"turn.completed","usage":{"input_tokens":15253,"output_tokens":52}}]))
         def fake(cmd, env, timeout, **kwargs):
@@ -165,6 +165,15 @@ class CodexTests(unittest.TestCase):
             c["pilot_confirmed"] = True
             with self.assertRaises(CallError):
                 codex_cli.invoke(c, messages, time.monotonic_ns()+int(10e9))
+
+    def test_unknown_item_warning_is_not_waived(self):
+        answer = '{"ok":true}'
+        stream = "\n".join(map(json.dumps, [
+            {"type":"item.completed","item":{"type":"error","message":"unclassified notice"}},
+            {"type":"item.completed","item":{"type":"agent_message","text":answer}},
+            {"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}]))
+        with self.assertRaises(CallError):
+            codex_cli.parse_events(stream, pilot_allow_nonfatal=True, final_answer=answer)
 
     def test_timeout(self):
         with patch("subprocess.run", side_effect=subprocess.TimeoutExpired([], 1)):

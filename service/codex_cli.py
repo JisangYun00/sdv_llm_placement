@@ -176,7 +176,7 @@ def parse_events(stdout: str, returncode=0, stderr="", *,
     warning_accepted = bool(pilot_allow_nonfatal and item_errors and matches
         and not returncode and not blocked and not unknown and not malformed
         and not fatal_stream and not top_level_failure
-        and not set(error_categories) & {"authentication", "quota", "sandbox", "network", "missing_message"}
+        and set(error_categories) == {"code_mode_host"}
         and len(completed) == 1 and isinstance(completed[0], dict))
     usage = _usage(completed[0]) if len(completed) == 1 else _usage({})
     if returncode:
