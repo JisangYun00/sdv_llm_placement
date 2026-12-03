@@ -210,7 +210,7 @@ def make_config(args, base):
              pilot_confirmed=bool(args.live and args.dataset in ('core','full','random') and args.confirm_settings), cloud_provider='codex_cli', codex_cli_confirmed=args.live,
              codex_pilot_allow_nonfatal=False, codex_research_allow_known_warning=args.allow_code_mode_warning,
              cloud_model=args.model, ollama_url='http://127.0.0.1:11434', local_model='qwen3:4b', local_threads=4, num_ctx=8192,
-             max_tokens=512, ollama_think=False, parallel_policy='local_judge',
+             max_tokens=512, ollama_think=False, parallel_policy=getattr(args,'parallel_policy','local_judge'), selective_policy=getattr(args,'selective_policy','legacy'), routing_trace=True,
              interval_s=args.interval, deadline_ms={'simple':args.deadline*1000,'complex':args.deadline*1000},
              selective_local_budget_ms=args.local_budget_ms, warmup_s=0,
              period_ms=20, vehicle_deadline_ms=20, vehicle_iterations=args.vehicle_iterations,
@@ -233,8 +233,10 @@ def main(argv=None):
     p.add_argument('--live',action='store_true')
     p.add_argument('--model',help='exact Codex model ID; required for live core/full/random')
     p.add_argument('--allow-code-mode-warning',action='store_true',help='explicitly permit only the known 0.173.0 host warning under existing safeguards')
-    p.add_argument('--interval',type=float,default=30)
-    p.add_argument('--deadline',type=float,default=25)
+    p.add_argument('--interval',type=float,default=None)
+    p.add_argument('--deadline',type=float,default=None)
+    p.add_argument('--selective-policy',choices=('legacy','validated'),default='validated')
+    p.add_argument('--parallel-policy',choices=('local_judge','strict_agreement','validated_cloud_priority'),default='validated_cloud_priority')
     p.add_argument('--local-budget-ms',type=int,default=5000)
     p.add_argument('--repeats',type=int,choices=(1,3,5),default=1)
     p.add_argument('--seed',type=int,default=20261201)
@@ -256,6 +258,8 @@ def main(argv=None):
         saved=load(resume_out/'plan.json')
         args=argparse.Namespace(**saved['invocation'])
         args.out=resume_out; args.resume=True; args.plan_only=False
+    if args.interval is None: args.interval=30 if args.dataset=='smoke' else 15
+    if args.deadline is None: args.deadline=25 if args.dataset=='smoke' else 14
     from dataset import validate_dataset as ref
     from experiment.config import verify_dataset, code_digest
     from service import codex_cli
@@ -343,6 +347,8 @@ def main(argv=None):
             run_condition(c,plan,condition,folder,quota,scenarios,mock)
             report(out,quiet=True)
         report(out)
+        from analysis.research_detail import detail
+        detail(out)
     except (RuntimeError, OSError, ValueError) as exc:
         print('Stopped: '+str(exc)+'; completed results retained in '+str(out)); return 1
     except KeyboardInterrupt:

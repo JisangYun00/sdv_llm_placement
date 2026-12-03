@@ -11,7 +11,7 @@ import time
 
 import jsonschema
 
-from core.command import shape
+from core.command import shape, validate
 from service.errors import QUOTA_KINDS, CallError
 
 
@@ -29,6 +29,17 @@ def handle(
             route["cloud_called"] = True
         return shape(models.call(provider, scenario, stage, deadline, evidence))
 
+    def trace(decision, reason):
+        if c.get("routing_trace"):
+            route.update(routing_decision=decision, routing_reason=reason)
+
+    def valid_policy(response):
+        try:
+            validate(scenario, response)
+            return True
+        except (ValueError, KeyError, TypeError, jsonschema.ValidationError):
+            return False
+
     if architecture == "local":
         return call("local")
     if architecture == "cloud":
@@ -39,20 +50,41 @@ def handle(
             deadline_ns, time.monotonic_ns() + int(c["selective_local_budget_ms"] * 1e6)
         )
         try:
-            return call("local", deadline=local_deadline)
+            a = call("local", deadline=local_deadline)
+            if c.get("selective_policy") == "validated" and not valid_policy(a):
+                route["fallback_reason"] = "local_policy_invalid"
+            else:
+                trace("local", "shape_policy_pass" if c.get("selective_policy") == "validated" else "shape_pass")
+                return a
         except (CallError, KeyError, ValueError, jsonschema.ValidationError) as error:
             # Local gave no usable answer: timeout, transport, invalid JSON or shape. A valid
             # reject or clarify is an answer and does not fall back.
             route["fallback_reason"] = getattr(error, "kind", type(error).__name__)
+        trace("cloud", route["fallback_reason"])
         return call("cloud")
     if architecture == "parallel":
         with cf.ThreadPoolExecutor(2) as pool:
             local, cloud = pool.submit(call, "local"), pool.submit(call, "cloud")
             a, b = local.result(), cloud.result()
+        if c["parallel_policy"] == "validated_cloud_priority":
+            av, bv = valid_policy(a), valid_policy(b)
+            if not av and not bv:
+                trace("none", "both_policy_invalid")
+                raise CallError("parallel_both_policy_invalid")
+            if av and bv and _canonical(a) == _canonical(b):
+                trace("local", "agreement")
+                return a
+            if bv:
+                trace("cloud", "local_policy_invalid" if not av else "both_valid_disagree_cloud_priority")
+                return b
+            trace("local", "cloud_policy_invalid")
+            return a
         if _canonical(a) == _canonical(b):
+            trace("local", "agreement")
             return a
         if c["parallel_policy"] == "strict_agreement":
             raise CallError("parallel_disagreement")
+        trace("local_fusion", "disagreement")
         return call("local", "fusion", evidence={"local": a, "cloud": b})
     raise ValueError(f"no LLM path for architecture {architecture!r}")
 
