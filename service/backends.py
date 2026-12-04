@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import threading
 import time
 import urllib.error
@@ -97,6 +98,11 @@ class Models:
                 return json.loads(raw)
             except ValueError:
                 raise CallError("invalid_json") from None
+        except (socket.timeout, TimeoutError) as error:
+            # Python 3.8 socket.timeout is distinct from built-in TimeoutError.
+            row["error"] = "transport_or_timeout"
+            row["exception_type"] = type(error).__name__
+            raise CallError("transport_or_timeout", str(error)) from error
         except Exception as error:
             row["error"] = getattr(error, "kind", type(error).__name__)
             if provider == "cloud" and self.c.get("cloud_provider") == "codex_cli":
@@ -193,7 +199,7 @@ def _post(url: str, body: dict, headers: dict, deadline_ns: int) -> dict:
             return json.load(res)
     except urllib.error.HTTPError as error:
         raise CallError(f"http_{error.code}", str(error)) from error
-    except (TimeoutError, urllib.error.URLError) as error:
+    except (socket.timeout, TimeoutError, urllib.error.URLError) as error:
         # The socket timeout stops waiting; it does not cancel work already running on the server.
         raise CallError("transport_or_timeout", str(error)) from error
 
