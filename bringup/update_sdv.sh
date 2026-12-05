@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # Download and deploy the latest SDV source code.
 set -euo pipefail

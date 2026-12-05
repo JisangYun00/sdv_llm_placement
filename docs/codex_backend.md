@@ -25,13 +25,6 @@
 - 오류 유형 및 메시지 SHA-256 일부를 기록하고 원문/인증 정보는 저장하지 않음. `python -m service.codex_diagnostic --limit 5`는 최근 로그를 조회.
 - 자체 기본 예산: 24시간 3회/60000토큰, 호출당 20000토큰 예약. 기존 장부 유지. 변경이 필요하면 `--daily-tokens`, `--daily-calls`, `--reserve-tokens`로 명시. 실제 구독 한도 아님. 재시도 및 자동 결제 요청 없음.
 
-## v4 통합 예비실험
+## v4 통합 예비실험 (main에서 제거)
 
-- `bash bringup/architecture_pilot.sh` : Jetson에서 10조건 mock 및 별도 fallback probe. 실제 LLM 호출 없음.
-- `bash bringup/architecture_pilot.sh --live` : 10조건 실제 진단, 별도 짧은 local deadline probe 1개. Codex 최대 7회 신규 호출, 재시도 없음. 동일 AI01 사용. 실제 구독 사용량 차감 가능.
-- `--architecture selective`, `--architecture parallel`, `--load low`, `--fallback-only`, `--no-fallback-probe`로 부분 재시험 가능.
-- 동일한 `results/codex_pilot/cloud_ledger.jsonl` 장부를 유지하며 기본 내부 24시간 예산 20회/400000토큰, 호출당 20000토큰 예약. 공식 구독 한도 아님. `--daily-calls`, `--daily-tokens`, `--reserve-tokens`로 명시 조정 가능. 실제 quota/auth 오류 시 중단.
-- Low는 주기 태스크만, High는 기존 배경 작업 100 jobs/s와 1 worker를 임시 사용. 부하 강도, 45초 deadline, 5초 selective budget, 모델 등은 본 실험 확정값 아님.
-- 코드와 설정을 분리: `pilot_confirmed=false`, 원본 experiment.json 변경 없음. 기존 Ollama 서비스를 중단하지 않으므로 baseline/cloud에 resident model 영향이 남을 수 있음. 순수 비교 실측으로 사용하지 말 것.
-- Code Mode Host로 분류된 오류만 정상 종료, 최종 JSON 일치, 미확인/도구 이벤트 없음 등의 조건에서 진단용으로 허용. 다른 오류 및 본 실험에서는 기존 차단 유지.
-- 결과 `results/architecture_pilot/<run-id>/summary.json` 및 조건별 호출/요청/주기 태스크/자원 로그. 병렬 실제 overlap과 selective local-only 유지/전환을 따로 확인.
+- `experiment/architecture_pilot.py`는 v5 `experiment/research.py`로 대체되어 main에 포함하지 않음. 코드는 dev 브랜치 커밋 `744c92b`, 결과는 Jetson `results/architecture_pilot/`에 보존.
