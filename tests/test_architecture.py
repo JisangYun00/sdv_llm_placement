@@ -18,7 +18,7 @@ CORE_IMPORTS = {
     "core",
     ".",
 }
-CODE_PACKAGES = ("core", "service", "vehicle", "experiment", "analysis")
+CODE_PACKAGES = ("core", "service", "vehicle", "experiment", "analysis", "demo")
 
 
 def imports(source: str) -> set:
@@ -55,6 +55,11 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_analysis_only_reads_logs(self):
         self.assertFalse(package_imports("analysis") & {"service", "vehicle", "experiment"})
+
+    def test_experiment_does_not_depend_on_demo(self):
+        for package in CODE_PACKAGES:
+            if package != "demo":
+                self.assertNotIn("demo", package_imports(package))
 
     def test_import_check_sees_violations(self):
         self.assertEqual(

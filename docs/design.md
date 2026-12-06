@@ -54,7 +54,7 @@
 | `h1_analysis.py`, `freeze.py`, `h1_criteria.json` | 개요서는 H1 판정 대신 RQ1~3 비교. plan 해시가 설정 고정을 대신함 | 판정 기준을 정하면 `analysis/`에 추가 |
 | Selective route → advice → final | 개요서의 Fallback 방식으로 교체 | archive 참고 |
 | `network_check.py` (RQ4) | 선택 범위 | `experiment/`에 하위 명령으로 추가 |
-| `demo.py`, `gpio_check.py` (음성·LED 시연) | 선택 범위. 실험과 분리 | 별도 `demo/` 패키지 |
+| `demo.py`, `gpio_check.py` (음성·차량 상태 LED) | 기존 시연은 옮기지 않음 | 별도 `demo/`에서 브라우저 버튼과 Local·Cloud 호출 표시등 사용 |
 | `probe.py`, `config_check.py`, `budget.py` | `live_check`가 빈 설정을 모두 알려 줌. 장비 정보는 `hardware`에 직접 기록 | |
 | CPU affinity 정책 (v0.3) | 선택 범위 | `vehicle/tasks.py`, `experiment/ollama.py` |
 | 프롬프트 모드 `full_v1`, `compact_v1` | 기본값 `prefix_v2`만 사용 | |

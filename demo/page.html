@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDV · 차량 LLM 시연</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1220;--panel:#132136;--ink:#edf5ff;--dim:#a8bdd7;--line:#334968;--local:#6de8a8;--cloud:#8bcaff;--error:#ffadad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:clamp(16px,1.25vw,40px)/1.45 system-ui,sans-serif}
+header,main,footer{max-width:96em;margin:auto;padding:.7em 1.1em}header{border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:1em;align-items:center}
+h1,h2,p{margin:0}h1{font-size:1.6em}h2{font-size:1.1em;margin-bottom:.65em}small{color:var(--dim)}
+main{display:grid;grid-template-columns:1fr 1.55fr .9fr;gap:.8em;align-items:start}section{background:var(--panel);border:1px solid var(--line);border-radius:.7em;padding:.8em;margin-bottom:.7em}
+button,input{font:inherit;color:inherit;background:#203551;border:1px solid #526b91;border-radius:.4em;padding:.46em .6em}button{cursor:pointer;text-align:left}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true]{background:#31486f;border-color:#a2c7ff}button:focus-visible,input:focus-visible{outline:3px solid #96c7ff;outline-offset:2px}
+#architectures,#presets{display:grid;gap:.35em;margin:.45em 0 .65em}#architectures{display:flex;flex-wrap:wrap}#presets{grid-template-columns:1fr 1fr}form{display:flex;gap:.35em}form[hidden]{display:none}input{width:100%;min-width:0}form button{white-space:nowrap}dl{margin:0}dt,dd{margin:0;padding:.28em 0;border-bottom:1px solid var(--line)}dt{color:var(--dim)}dd{text-align:right;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:1.25fr 1fr}
+#steps{display:flex;flex-wrap:wrap;align-items:center;gap:.38em;margin:.45em 0}.chip{border:1px solid currentColor;border-radius:.4em;padding:.2em .4em}.local,.ok{color:var(--local)}.cloud{color:var(--cloud)}.bad{color:var(--error)}.changed{color:#fce19e;background:#3d3523}#history{display:flex;flex-wrap:wrap;gap:.4em}#log,#request{overflow-wrap:anywhere}.caption{margin-top:.6em;color:var(--dim)}
+@media(max-width:1100px){main{grid-template-columns:1fr 1.4fr}aside{grid-column:1/-1}}@media(max-width:700px){main{display:block}header{align-items:flex-start;flex-direction:column}}
+</style>
+<header><div><small>JETSON AGX ORIN · VEHICLE COMPUTER</small><h1>차량 LLM 배치 시연</h1></div><p id="connection" role="status">연결 확인 중</p></header>
+<main>
+  <section><h2>모의 차량 상태</h2><dl id="vehicle"></dl><p class="caption"><small>실제 차량이나 액추에이터를 제어하지 않습니다.</small></p></section>
+  <div>
+    <section><h2>1. 배치 방식과 요청 선택</h2><div id="architectures" aria-label="배치 방식"></div><div id="presets"></div>
+    <form id="custom" hidden><input id="text" aria-label="요청 직접 입력" maxlength="240" placeholder="요청 직접 입력" required><button>보내기</button></form>
+    <p class="caption"><small>예제 버튼: 시나리오 초기 상태부터 시작 · 직접 입력: 현재 상태에서 이어서 실행</small></p></section>
+    <section><h2>2. 처리 경로</h2><p id="request">왼쪽에서 예제를 선택하세요.</p><div id="steps"></div><p id="log" role="status"></p></section>
+  </div>
+  <aside>
+    <section><h2>Jetson 자원</h2><dl id="resources"></dl><p class="caption"><small>1초 간격 실측 · 시연 중 참고용</small></p></section>
+    <section><h2>호출 상태</h2><p id="activity">대기 중</p><p class="caption"><small>실물 RGB를 연결한 경우: <span class="local">초록 Local</span> / <span class="cloud">파랑 Cloud</span></small></p></section>
+  </aside>
+</main>
+<footer><h2>최근 요청</h2><div id="history"></div></footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1) || sessionStorage.getItem('sdv-demo-token') || '';
+if (location.hash) {
+  sessionStorage.setItem('sdv-demo-token', token);
+  history.replaceState(null, '', location.pathname);
+}
+const names = {local:'Local',cloud:'Cloud',selective:'Selective'};
+const results = {execute:'검증 통과',query:'조회',no_change:'변경 없음',clarify:'추가 질문',reject:'거부'};
+const reasons = {subjective_or_implicit_intent:'선호 등 맥락이 필요한 표현',local_policy_invalid:'Local 응답이 명령 규칙을 통과하지 못함',transport_or_timeout:'Local 호출 지연 또는 통신 오류'};
+const fields = {HVAC_POWER:'공조 전원',HVAC_TEMP:'공조 온도',HVAC_FAN:'풍량',AIR_CIRCULATION:'내외기',DEHUMIDIFY:'제습',STEERING_HEAT:'핸들 열선',DRIVER_TEMP:'운전석 온도',PASSENGER_TEMP:'조수석 온도',DRIVER_HEAT:'운전석 열선',PASSENGER_HEAT:'조수석 열선',REAR_LEFT_HEAT:'뒤 왼쪽 열선',REAR_RIGHT_HEAT:'뒤 오른쪽 열선',DRIVER_VENT:'운전석 통풍',PASSENGER_VENT:'조수석 통풍',LEFT_WINDOW:'왼쪽 창문',RIGHT_WINDOW:'오른쪽 창문',NAV_DESTINATION:'경로',MEDIA_POWER:'미디어',MEDIA_VOLUME:'음량',AMBIENT_LIGHT:'실내등'};
+let selected, pending = false, snapshot, pollId = 0;
+const label = v => typeof v === 'boolean' ? (v ? '켜짐' : '꺼짐') : String(v);
+const id = n => '#' + String(n).padStart(2,'0');
+const duration = ms => ms == null ? '' : (ms / 1000).toFixed(2) + '초';
+function el(tag,text,cls) {const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n;}
+function button(text,action) {const n=el('button',text); n.type='button'; n.onclick=action; return n;}
+function pairs(node,items) {node.replaceChildren(...items.flatMap(([k,v,changed]) => [el('dt',k),el('dd',v,changed ? 'changed' : '')]));}
+function lockControls(busy) { document.querySelectorAll('#architectures button,#presets button,form button,form input').forEach(n => n.disabled = busy); }
+function render(s) {
+  const old = snapshot;
+  snapshot = s;
+  $('connection').textContent = s.mock ? '● 모의 응답 · 연구 결과 아님' : '● Jetson 연결 · 실시간 시연';
+  $('connection').className = s.mock ? '' : 'ok';
+  if (!old) {
+    selected = s.architectures[0];
+    for (const mode of s.architectures) {
+      const b=button(names[mode],()=>{selected=mode; updateMode();}); b.dataset.mode=mode; $('architectures').append(b);
+    }
+    for (const [scenario,text] of Object.entries(s.presets)) $('presets').append(button(text,()=>send({case:scenario})));
+    $('custom').hidden=s.mock;
+    updateMode();
+  }
+  const r = s.current, done = r.number && !r.busy;
+  const same = old && old.current.number === r.number && !old.current.busy;
+  if (done && !same) r.highlightUntil = Date.now()+2000;
+  else if (same) r.highlightUntil = old.current.highlightUntil;
+  pairs($('vehicle'),Object.entries(fields).map(([key,name])=>[name,label(s.vehicle[key]) + (key.endsWith('_TEMP') ? ' °C' : key.includes('WINDOW') || key==='AMBIENT_LIGHT' ? '%' : ''), Date.now()<r.highlightUntil && key in (r.changes||{})]));
+  lockControls(pending || r.busy);
+  if (r.number) $('request').textContent = `${id(r.number)} · ${names[r.architecture]} · ${r.time}  ${r.text}`;
+  $('steps').replaceChildren(...(r.steps||[]).flatMap((x,i)=>[...(i ? [el('span','→')] : []),el('span',`${names[x.provider]} ${x.active ? '처리 중…' : duration(x.ms)}${x.error ? ' · '+x.error : ''}`,'chip '+(x.error ? 'bad' : x.provider))]));
+  const status = r.error ? '실패 · ' + r.error : r.result ? results[r.result] : r.busy ? '요청 처리 중' : '';
+  const changes = Object.entries({...r.changes,...r.query}).map(([key,v])=>(fields[key]||key)+': '+label(v)).join(' · ');
+  const fallback = r.fallback_reason;
+  $('log').textContent = [status,duration(r.ms),fallback && '전환: '+(reasons[fallback]||fallback),changes,r.note].filter(Boolean).join(' · ');
+  $('log').className = r.error || r.result==='reject' ? 'bad' : '';
+  const active = (r.steps||[]).find(x=>x.active);
+  $('activity').textContent = active ? `● ${names[active.provider]} 호출 중` : '○ 호출 없음';
+  $('activity').className = active ? active.provider : '';
+  const last = s.samples[s.samples.length-1] || {};
+  const fmt = (v,u) => v == null ? '—' : v + u;
+  const temp = Object.values(last.temperatures_c || {});
+  pairs($('resources'),[['GPU',fmt(last.gpu_pct,'%')],['RAM',fmt(last.ram_used_mb,' MB')],['최고 온도',fmt(temp.length ? Math.max(...temp) : null,' °C')]]);
+  $('history').replaceChildren(...s.recent.map(x=>el('span',`${id(x.number)} ${names[x.architecture]} · ${duration(x.ms)} · ${results[x.result]||'실패'}`,'chip '+(x.error || x.result==='reject' ? 'bad' : x.architecture))));
+}
+function updateMode(){for(const b of $('architectures').children) b.setAttribute('aria-pressed',String(b.dataset.mode===selected));}
+function api(path,options={}) {return fetch(path,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});}
+async function refresh(){
+  const requestId=++pollId;
+  try {
+    const response=await api('/api/state');
+    if (!response.ok) throw new Error(response.status===403?'서버가 출력한 접속 링크가 필요합니다.':'연결 끊김');
+    const state=await response.json(); if(requestId===pollId) render(state);
+  } catch(e) {if(requestId===pollId){$('connection').textContent=e.message;$('connection').className='bad';lockControls(true);}}
+}
+async function send(input){
+  if(pending || !snapshot || snapshot.current.busy) return;
+  pending=true;lockControls(true);
+  let problem;
+  try {
+    const r=await api('/api/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({architecture:selected,...input})});
+    if(!r.ok) problem=(await r.json()).error;
+  } catch(e) {problem=e.message;}
+  finally {pending=false;await refresh();if(problem) $('log').textContent=problem;}
+}
+$('custom').onsubmit=e=>{e.preventDefault();const text=$('text').value.trim();if(text) send({text});};
+(async()=>{for(;;){await refresh();await new Promise(done=>setTimeout(done,500));}})();
+</script>
+</html>

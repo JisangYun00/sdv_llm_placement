@@ -42,6 +42,10 @@ python3 -m analysis results/                              # 비교표 생성
 - `batch --apply`는 조건마다 sudo로 `ollama.service`를 멈추거나 재시작하고, 끝나면 원래 상태로 되돌림
 - plan은 설정·코드·데이터셋 해시를 담음. 하나라도 바뀌면 실행을 막음. 새 plan은 새 results 폴더에
 
+## 버튼 시연
+
+`bash bringup/demo.sh --mock`으로 버튼과 모의 차량 상태를 확인할 수 있습니다. Jetson 실시간 호출 화면, 데스크톱·Jetson 캡처, RGB 배선은 [시연 안내](docs/demo.md)를 참고하세요.
+
 ## 동작 약속
 
 - **비교 조건:** `baseline`(LLM 없음), `local`, `cloud`, `selective` × 부하 `low`, `high` = 필수 8조건. `parallel`은 선택

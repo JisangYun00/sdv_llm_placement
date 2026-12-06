@@ -1,0 +1,26 @@
+{
+  "demo_timeout_ms": 14000,
+  "selective_local_budget_ms": 5000,
+  "selective_policy": "risk_aware",
+  "routing_trace": true,
+  "ollama_url": "http://127.0.0.1:11434",
+  "local_model": "qwen3:4b",
+  "local_threads": 4,
+  "num_ctx": 8192,
+  "max_tokens": 512,
+  "temperature": 0,
+  "ollama_think": false,
+  "cloud_provider": "codex_cli",
+  "cloud_model": "gpt-6.2-sol",
+  "codex_cli_confirmed": true,
+  "codex_cli_version": "codex-cli 0.173.0",
+  "codex_research_allow_known_warning": true,
+  "cloud_limits": {
+    "rpm": 10,
+    "rpd": 50,
+    "tpm": 200000,
+    "tpd": 1000000,
+    "estimated_tokens_per_call": 12000,
+    "budget_fraction": 1
+  }
+}
