@@ -1,12 +1,12 @@
 # 진행 현황
 
-기준일: 2026-12-05. 실측값은 [measurements.md](measurements.md), 결정과 미정 항목은 [design.md](design.md).
+기준일: 2026-12-06. [Core 60 고정 클록 재실험](core60_fixed.md)이 끝났습니다. 초기 실측값은 [measurements.md](measurements.md), 설계 결정은 [design.md](design.md)를 참고하세요.
 
 ## 요약
 
-- **완료:** 실험 하네스, Jetson 환경, Codex CLI Cloud 경로, Core 60 예비 실험 1회 (10조건, 12/03~04)
-- **문제:** 예비 실험은 CPU 클록 미고정, Cloud 일시 장애, 조건 간 코드 버전 혼합으로 부하 비교(RQ2·RQ3)에 쓸 수 없음
-- **다음:** `jetson_clocks`로 클록 고정 → 한 코드 버전으로 10조건 한 번에 재실행 → 발표 반영
+- **완료:** 실험 하네스, Jetson 환경, Codex CLI Cloud 경로, Core 60 예비 실험과 고정 클록 재실험(각 10조건).
+- **비교 기준:** 예비 실험과 재실험은 따로 보고합니다. 차량 응답시간은 같은 부하에서 AI를 쓰지 않은 조건과 비교합니다.
+- **다음:** 검증한 결과와 한계를 발표에 반영합니다.
 
 ## 한 것
 
@@ -19,19 +19,14 @@
 
 ## 예비 실험의 한계 (원본 로그 확인, 2026-12-05)
 
-- **클록:** Low 조건 CPU 평균 732~945 MHz, High 약 2,195 MHz. High에서 차량 P99가 더 낮게 나온 원인. LLM 실행 시 클록 상승이 간섭을 가림
-- **Cloud 시간 초과 47건:** 모두 Codex 호출. Selective Low(요청 3~35번), Parallel High에 몰림. 두 구조의 Low/High 정확도 차이는 부하가 아닌 이 장애로 설명됨
+- **클록:** 저부하 CPU 평균 732~945 MHz, 고부하 약 2,195 MHz. 클록 차이가 차량 P99 비교에 영향을 줬을 수 있습니다.
+- **Cloud 호출 오류 47건:** 최종 `transport_or_timeout`이 Selective 저부하와 Parallel 고부하 등에 몰렸습니다. 오류가 네트워크, Cloud 처리, 클라이언트 대기 중 어디서 났는지는 구분하지 못했습니다.
 - **코드 버전:** `cloud-high`, `baseline-low`는 v7, 나머지 8조건은 v8 (timeout 수정)
 - **Selective 단어 목록:** 같은 데이터셋 smoke 결과를 본 뒤 작성. 데이터셋에 과적합 가능
 
-## 할 것
+## 고정 클록 재실험 (12/05–06)
 
-| 순서 | 할 일 | 완료 기준 |
-|---|---|---|
-| 1 | 클록 고정 | `sudo jetson_clocks --store` 후 `sudo jetson_clocks`. 끝나면 `--restore` |
-| 2 | 10조건 재실행 | 한 코드 버전, 한 번에 이어서 실행. Cloud 응답시간 함께 기록 |
-| 3 | 결과 분석 | `bringup/research_report.sh <결과 폴더>` |
-| 4 | 발표자료 결과 반영 | 12/08 발표 전 |
+한 코드 버전으로 10조건을 모두 실행했고, 종료 후 기존 CPU 클록 제한이 돌아온 것을 확인했습니다. 방법, 결과, 해석 범위는 [재실험 결과](core60_fixed.md)에 정리했습니다.
 
 ## 알려진 위험
 
