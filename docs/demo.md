@@ -35,11 +35,11 @@ bash bringup/demo.sh --live --bind 192.168.10.10 --enable-cloud --gpio-rgb
 
 아래 화면은 재실험 종료 후 실제 모델을 호출한 별도 시연입니다. 바뀐 값은 가상 차량 상태입니다. GPIO는 끄고 촬영했으므로 실물 RGB 점등을 확인한 화면은 아닙니다.
 
-**데스크톱 DP-4 · Local:** ‘에어컨 켜줘’ 요청을 검증하고 공조 전원을 켰습니다(1.80초).
+**데스크톱 DP-4 · Local:** ‘에어컨 켜줘’ 요청을 검증하고 공조 전원을 켰습니다(1.74초). 왼쪽 차량 평면도는 바뀐 부분을 2초 동안 노란 테두리로 표시합니다. 열선은 주황, 통풍과 켜진 공조는 파랑입니다.
 
 ![데스크톱 브라우저 시연: Local 요청을 처리한 뒤 가상 차량의 공조 전원이 켜짐](images/demo-desktop-local.png)
 
-**데스크톱 DP-4 · Selective:** Local 뒤에 [Cloud를 호출하는 중](images/demo-desktop-selective-cloud.png)입니다. 요청을 마치면 선호 온도인 23°C를 반영했습니다(7.32초).
+**데스크톱 DP-4 · Selective:** Local 뒤에 [Cloud를 호출하는 중](images/demo-desktop-selective-cloud.png)입니다. 요청을 마치면 선호 온도인 23°C를 반영했습니다(6.81초: Local 2.16초 → Cloud 4.65초).
 
 ![데스크톱 브라우저 시연: Selective가 Local과 Cloud를 호출해 공조 온도를 23도로 변경](images/demo-desktop-selective.png)
 

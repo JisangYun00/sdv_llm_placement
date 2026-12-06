@@ -12,11 +12,26 @@ main{display:grid;grid-template-columns:1fr 1.55fr .9fr;gap:.8em;align-items:sta
 button,input{font:inherit;color:inherit;background:#203551;border:1px solid #526b91;border-radius:.4em;padding:.46em .6em}button{cursor:pointer;text-align:left}button:disabled{opacity:.55;cursor:default}button[aria-pressed=true]{background:#31486f;border-color:#a2c7ff}button:focus-visible,input:focus-visible{outline:3px solid #96c7ff;outline-offset:2px}
 #architectures,#presets{display:grid;gap:.35em;margin:.45em 0 .65em}#architectures{display:flex;flex-wrap:wrap}#presets{grid-template-columns:1fr 1fr}form{display:flex;gap:.35em}form[hidden]{display:none}input{width:100%;min-width:0}form button{white-space:nowrap}dl{margin:0}dt,dd{margin:0;padding:.28em 0;border-bottom:1px solid var(--line)}dt{color:var(--dim)}dd{text-align:right;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:1.25fr 1fr}
 #steps{display:flex;flex-wrap:wrap;align-items:center;gap:.38em;margin:.45em 0}.chip{border:1px solid currentColor;border-radius:.4em;padding:.2em .4em}.local,.ok{color:var(--local)}.cloud{color:var(--cloud)}.bad{color:var(--error)}.changed{color:#fce19e;background:#3d3523}#history{display:flex;flex-wrap:wrap;gap:.4em}#log,#request{overflow-wrap:anywhere}.caption{margin-top:.6em;color:var(--dim)}
+#car{display:block;width:100%;max-height:25em;margin:0 auto .4em}#car text{fill:var(--ink);font-size:11px;text-anchor:middle}#car .small{font-size:10px;fill:var(--dim)}#car .body{fill:#1c2e48;stroke:#5a7397;stroke-width:2}#car .glass{fill:#2e4a6e}#car .open{fill:var(--bg)}#car .part rect,#car .part circle{fill:#24395a;stroke:#5a7397;stroke-width:1.5}#car .heat circle{fill:#c0561c;stroke:#ff9a4d}#car .flash rect,#car .flash circle{stroke:#fce19e;stroke-width:3.5}
+details{margin-top:.3em}summary{cursor:pointer;color:var(--dim);padding:.2em 0}
 @media(max-width:1100px){main{grid-template-columns:1fr 1.4fr}aside{grid-column:1/-1}}@media(max-width:700px){main{display:block}header{align-items:flex-start;flex-direction:column}}
 </style>
 <header><div><small>JETSON AGX ORIN · VEHICLE COMPUTER</small><h1>차량 LLM 배치 시연</h1></div><p id="connection" role="status">연결 확인 중</p></header>
 <main>
-  <section><h2>모의 차량 상태</h2><dl id="vehicle"></dl><p class="caption"><small>실제 차량이나 액추에이터를 제어하지 않습니다.</small></p></section>
+  <section><h2>모의 차량 상태</h2>
+    <svg id="car" viewBox="0 0 300 330" role="img" aria-labelledby="car-title"><title id="car-title">차량 평면도: 공조, 핸들, 좌석, 창문 상태</title>
+      <rect class="body" x="70" y="12" width="160" height="306" rx="56"/><text class="small" x="150" y="40">▲ 앞</text>
+      <path class="glass" d="M96 64 Q150 44 204 64 L196 90 Q150 80 104 90Z"/><path class="glass" d="M104 300 Q150 310 196 300 L200 284 Q150 292 100 284Z"/>
+      <g id="car-hvac" class="part"><rect x="90" y="98" width="120" height="28" rx="7"/><text id="hvac-text" x="150" y="116"></text></g>
+      <g id="car-wheel" class="part"><circle cx="115" cy="143" r="10"/><text class="small" x="100" y="147" style="text-anchor:end">핸들</text></g>
+      <g id="seat-driver" class="part"><rect x="88" y="160" width="54" height="50" rx="8"/><text x="115" y="181">운전석</text><text id="seat-driver-state" class="small" x="115" y="198"></text></g>
+      <g id="seat-passenger" class="part"><rect x="158" y="160" width="54" height="50" rx="8"/><text x="185" y="181">조수석</text><text id="seat-passenger-state" class="small" x="185" y="198"></text></g>
+      <g id="seat-rear-left" class="part"><rect x="88" y="224" width="54" height="50" rx="8"/><text x="115" y="245">뒤 왼쪽</text><text id="seat-rear-left-state" class="small" x="115" y="262"></text></g>
+      <g id="seat-rear-right" class="part"><rect x="158" y="224" width="54" height="50" rx="8"/><text x="185" y="245">뒤 오른쪽</text><text id="seat-rear-right-state" class="small" x="185" y="262"></text></g>
+      <g id="win-left" class="part"><rect class="glass" x="64" y="156" width="12" height="56"/><rect id="win-left-open" class="open" x="64" y="156" width="12" height="0"/><text id="win-left-text" class="small" x="58" y="188" style="text-anchor:end"></text></g>
+      <g id="win-right" class="part"><rect class="glass" x="224" y="156" width="12" height="56"/><rect id="win-right-open" class="open" x="224" y="156" width="12" height="0"/><text id="win-right-text" class="small" x="242" y="188" style="text-anchor:start"></text></g>
+    </svg>
+    <details><summary>전체 상태 보기</summary><dl id="vehicle"></dl></details><p class="caption"><small>실제 차량이나 액추에이터를 제어하지 않습니다.</small></p></section>
   <div>
     <section><h2>1. 배치 방식과 요청 선택</h2><div id="architectures" aria-label="배치 방식"></div><div id="presets"></div>
     <form id="custom" hidden><input id="text" aria-label="요청 직접 입력" maxlength="240" placeholder="요청 직접 입력" required><button>보내기</button></form>
@@ -67,7 +82,9 @@ function render(s) {
   const same = old && old.current.number === r.number && !old.current.busy;
   if (done && !same) r.highlightUntil = Date.now()+2000;
   else if (same) r.highlightUntil = old.current.highlightUntil;
-  pairs($('vehicle'),Object.entries(fields).map(([key,name])=>[name,label(s.vehicle[key]) + (key.endsWith('_TEMP') ? ' °C' : key.includes('WINDOW') || key==='AMBIENT_LIGHT' ? '%' : ''), Date.now()<r.highlightUntil && key in (r.changes||{})]));
+  const changed = new Set(Date.now()<r.highlightUntil ? Object.keys(r.changes||{}) : []);
+  pairs($('vehicle'),Object.entries(fields).map(([key,name])=>[name,label(s.vehicle[key]) + (key.endsWith('_TEMP') ? ' °C' : key.includes('WINDOW') || key==='AMBIENT_LIGHT' ? '%' : ''), changed.has(key)]));
+  drawCar(s.vehicle, changed);
   lockControls(pending || r.busy);
   if (r.number) $('request').textContent = `${id(r.number)} · ${names[r.architecture]} · ${r.time}  ${r.text}`;
   $('steps').replaceChildren(...(r.steps||[]).flatMap((x,i)=>[...(i ? [el('span','→')] : []),el('span',`${names[x.provider]} ${x.active ? '처리 중…' : duration(x.ms)}${x.error ? ' · '+x.error : ''}`,'chip '+(x.error ? 'bad' : x.provider))]));
@@ -84,6 +101,28 @@ function render(s) {
   const temp = Object.values(last.temperatures_c || {});
   pairs($('resources'),[['GPU',fmt(last.gpu_pct,'%')],['RAM',fmt(last.ram_used_mb,' MB')],['최고 온도',fmt(temp.length ? Math.max(...temp) : null,' °C')]]);
   $('history').replaceChildren(...s.recent.map(x=>el('span',`${id(x.number)} ${names[x.architecture]} · ${duration(x.ms)} · ${results[x.result]||'실패'}`,'chip '+(x.error || x.result==='reject' ? 'bad' : x.architecture))));
+}
+const heatFill = ['','#5a3b2a','#8a4a24','#c0561c'], ventFill = ['','#1f4e6e','#22679a','#2f86c9'];
+const level = (v,max) => Math.max(0,Math.min(max,Number(v)||0));
+function drawCar(v,changed) {
+  const flash = (node,keys) => $(node).classList.toggle('flash',keys.some(k=>changed.has(k)));
+  for (const [seat,heat,vent] of [['driver','DRIVER_HEAT','DRIVER_VENT'],['passenger','PASSENGER_HEAT','PASSENGER_VENT'],['rear-left','REAR_LEFT_HEAT'],['rear-right','REAR_RIGHT_HEAT']]) {
+    const h = level(v[heat],3), w = vent ? level(v[vent],3) : 0;
+    $('seat-'+seat).querySelector('rect').style.fill = h ? heatFill[h] : w ? ventFill[w] : '';
+    $('seat-'+seat+'-state').textContent = [h && '열선 '+h, w && '통풍 '+w].filter(Boolean).join(' · ') || '꺼짐';
+    flash('seat-'+seat,[heat,vent].filter(Boolean));
+  }
+  $('car-hvac').querySelector('rect').style.fill = v.HVAC_POWER ? ventFill[2] : '';
+  $('hvac-text').textContent = v.HVAC_POWER ? `공조 ${v.HVAC_TEMP}°C · 풍량 ${v.HVAC_FAN}` : '공조 꺼짐';
+  flash('car-hvac',['HVAC_POWER','HVAC_TEMP','HVAC_FAN','AIR_CIRCULATION','DEHUMIDIFY']);
+  $('car-wheel').classList.toggle('heat',Boolean(v.STEERING_HEAT));
+  flash('car-wheel',['STEERING_HEAT']);
+  for (const [side,key] of [['left','LEFT_WINDOW'],['right','RIGHT_WINDOW']]) {
+    const open = level(v[key],100);
+    $('win-'+side+'-open').setAttribute('height',String(56*open/100));
+    $('win-'+side+'-text').textContent = open ? `열림 ${open}%` : '닫힘';
+    flash('win-'+side,[key]);
+  }
 }
 function updateMode(){for(const b of $('architectures').children) b.setAttribute('aria-pressed',String(b.dataset.mode===selected));}
 function api(path,options={}) {return fetch(path,{...options,headers:{Authorization:'Bearer '+token,...options.headers}});}
