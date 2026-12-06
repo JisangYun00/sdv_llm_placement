@@ -42,6 +42,10 @@ python3 -m analysis results/                              # 비교표 생성
 - `batch --apply`는 조건마다 sudo로 `ollama.service`를 멈추거나 재시작하고, 끝나면 원래 상태로 되돌림
 - plan은 설정·코드·데이터셋 해시를 담음. 하나라도 바뀌면 실행을 막음. 새 plan은 새 results 폴더에
 
+## 버튼 시연
+
+`bash bringup/demo.sh --mock`으로 버튼과 모의 차량 상태를 확인할 수 있습니다. Jetson 실시간 호출 화면, 데스크톱·Jetson 캡처, RGB 배선은 [시연 안내](docs/demo.md)를 참고하세요.
+
 ## 동작 약속
 
 - **비교 조건:** `baseline`(LLM 없음), `local`, `cloud`, `selective` × 부하 `low`, `high` = 필수 8조건. `parallel`은 선택
@@ -124,3 +128,11 @@ experiment/runner.py      requests.jsonl 한 줄 기록
 - `SDV_Experiment_Kit_v0_3`: CPU 코어 분리 비교 설계 (30조건). 옮긴 코드 없음
 
 옮기지 않은 v0.5 기능과 이유는 [docs/design.md](docs/design.md) 참고.
+
+## Codex CLI 예비실험 (dev)
+
+[설치 및 실행 안내](docs/codex_backend.md). 본 실험 전에 모델, 버전, 사용량 및 안전 옵션 검증 필요.
+
+## 연구용 실행 및 수치 보고서 (dev v5)
+
+기존 v4 기능 진단과 별도로 고정 Smoke/Core/Full/Offline 데이터셋을 실행하고 사진 촬영용 TXT와 CSV/JSON을 저장한다. 그래프와 ZIP은 자동 생성하지 않는다. 자세한 사용법 및 측정 한계는 [docs/research_v5.md](docs/research_v5.md)를 참조.

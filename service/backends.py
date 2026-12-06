@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import threading
 import time
 import urllib.error
@@ -11,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from core.prompt import compact, messages
-from service import claude_cli
+from service import claude_cli, codex_cli
 from service.errors import CallError
 
 NOW = time.monotonic_ns
@@ -30,7 +31,7 @@ _HTTP = {
         "allow_paid_openai_api",
     ),
 }
-CLOUD_PROVIDERS = ("claude_cli",) + tuple(_HTTP)
+CLOUD_PROVIDERS = ("claude_cli", "codex_cli") + tuple(_HTTP)
 
 
 def check_cloud(c: dict) -> None:
@@ -38,6 +39,9 @@ def check_cloud(c: dict) -> None:
     provider = c["cloud_provider"]
     if provider == "claude_cli":
         claude_cli.check(c)
+        return
+    if provider == "codex_cli":
+        codex_cli.check(c)
         return
     if provider not in _HTTP:
         raise ValueError(f"cloud_provider must be one of {CLOUD_PROVIDERS}")
@@ -60,6 +64,8 @@ class Models:
     ) -> dict:
         start = NOW()
         row = {"scenario": scenario["id"], "provider": provider, "stage": stage, "start_ns": start}
+        if provider == "cloud":
+            row["cloud_provider"] = self.c.get("cloud_provider")
         reserved = actual = None
         try:
             if deadline_ns <= start:
@@ -71,6 +77,11 @@ class Models:
                 return oracle(scenario)
             if provider == "local":
                 raw, row["usage"] = self._ollama(msg, deadline_ns)
+            elif self.c["cloud_provider"] == "codex_cli":
+                reserved = self.quota.reserve()
+                raw, row["usage"], meta = codex_cli.invoke(self.c, msg, deadline_ns)
+                row.update(meta)
+                actual = row["usage"].get("total_tokens")
             elif self.c["cloud_provider"] == "claude_cli":
                 reserved = self.quota.reserve()
                 raw, row["usage"], meta = claude_cli.invoke(self.c, msg, deadline_ns)
@@ -87,8 +98,21 @@ class Models:
                 return json.loads(raw)
             except ValueError:
                 raise CallError("invalid_json") from None
+        except (socket.timeout, TimeoutError) as error:
+            # Python 3.8 socket.timeout is distinct from built-in TimeoutError.
+            row["error"] = "transport_or_timeout"
+            row["exception_type"] = type(error).__name__
+            raise CallError("transport_or_timeout", str(error)) from error
         except Exception as error:
             row["error"] = getattr(error, "kind", type(error).__name__)
+            if provider == "cloud" and self.c.get("cloud_provider") == "codex_cli":
+                usage = getattr(error, "codex_usage", None)
+                if usage is not None:
+                    row["usage"] = usage
+                    actual = usage.get("total_tokens")
+                diagnostics = getattr(error, "codex_diagnostics", None)
+                if diagnostics is not None:
+                    row["codex_diagnostics"] = diagnostics
             raise
         finally:
             if reserved is not None:
@@ -175,7 +199,7 @@ def _post(url: str, body: dict, headers: dict, deadline_ns: int) -> dict:
             return json.load(res)
     except urllib.error.HTTPError as error:
         raise CallError(f"http_{error.code}", str(error)) from error
-    except (TimeoutError, urllib.error.URLError) as error:
+    except (socket.timeout, TimeoutError, urllib.error.URLError) as error:
         # The socket timeout stops waiting; it does not cancel work already running on the server.
         raise CallError("transport_or_timeout", str(error)) from error
 
